@@ -78,15 +78,50 @@ void system_theme_color_state_reset(SystemThemeColorState* state) {
   state->color = {0, 0, 0, 0};
 }
 
+void system_theme_color_state_set(SystemThemeColorState* state,
+                                  bool found,
+                                  const SystemThemeColor& color) {
+  if (state == nullptr) return;
+  if (!found) {
+    system_theme_color_state_reset(state);
+    return;
+  }
+
+  state->has_color = true;
+  state->color = color;
+}
+
+bool system_theme_color_state_should_emit(const SystemThemeColorState* state,
+                                          bool found,
+                                          const SystemThemeColor& color) {
+  if (state == nullptr || !found) return false;
+  return !state->has_color || !system_theme_color_equals(state->color, color);
+}
+
 bool system_theme_color_state_update(SystemThemeColorState* state,
                                      bool found,
                                      const SystemThemeColor& color) {
-  if (state == nullptr || !found) return false;
-  if (state->has_color && system_theme_color_equals(state->color, color)) {
+  if (!system_theme_color_state_should_emit(state, found, color)) {
     return false;
   }
 
   state->has_color = true;
   state->color = color;
   return true;
+}
+
+bool system_theme_resolve_accent_color(const SystemThemeColorState* portal_cache,
+                                       bool has_fallback,
+                                       const SystemThemeColor& fallback_color,
+                                       SystemThemeColor* out_color) {
+  if (out_color == nullptr) return false;
+  if (portal_cache != nullptr && portal_cache->has_color) {
+    *out_color = portal_cache->color;
+    return true;
+  }
+  if (has_fallback) {
+    *out_color = fallback_color;
+    return true;
+  }
+  return false;
 }

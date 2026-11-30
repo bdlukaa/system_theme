@@ -181,4 +181,130 @@ class SystemThemePluginTest {
 
     assertEquals(expectedColor, color)
   }
+
+  @Test
+  fun onListenReconcilesColorChangedSinceMethodCall() {
+    val application: Application = RuntimeEnvironment.getApplication()
+    val binding = createBinding(application)
+    var currentColor = 0xFF112233.toInt()
+    val plugin = SystemThemePlugin { currentColor }
+    val emittedEvents = mutableListOf<Any?>()
+    val sink = object : EventChannel.EventSink {
+      override fun success(event: Any?) {
+        emittedEvents.add(event)
+      }
+
+      override fun error(errorCode: String?, errorMessage: String?, errorDetails: Any?) {}
+
+      override fun endOfStream() {}
+    }
+
+    plugin.onAttachedToEngine(binding)
+    val methodResult = mock<MethodChannel.Result>()
+    plugin.onMethodCall(MethodCall("SystemTheme.accentColor", null), methodResult)
+
+    currentColor = 0xFF445566.toInt()
+    plugin.onListen(null, sink)
+
+    assertEquals(1, emittedEvents.size)
+    assertEquals(
+      hashMapOf<String, Any?>(
+        "accent" to hashMapOf<String, Any?>(
+          "R" to 0x44,
+          "G" to 0x55,
+          "B" to 0x66,
+          "A" to 255,
+        ),
+      ),
+      emittedEvents.single(),
+    )
+  }
+
+  @Test
+  fun onListenAndConfigurationChangesDeduplicateAgainstLastDeliveredColor() {
+    val application: Application = RuntimeEnvironment.getApplication()
+    val binding = createBinding(application)
+    var currentColor = 0xFF112233.toInt()
+    val plugin = SystemThemePlugin { currentColor }
+    val emittedEvents = mutableListOf<Any?>()
+    val sink = object : EventChannel.EventSink {
+      override fun success(event: Any?) {
+        emittedEvents.add(event)
+      }
+
+      override fun error(errorCode: String?, errorMessage: String?, errorDetails: Any?) {}
+
+      override fun endOfStream() {}
+    }
+
+    plugin.onAttachedToEngine(binding)
+    val methodResult = mock<MethodChannel.Result>()
+    plugin.onMethodCall(MethodCall("SystemTheme.accentColor", null), methodResult)
+
+    // Unchanged color when subscribing must not emit a duplicate event.
+    plugin.onListen(null, sink)
+    assertEquals(0, emittedEvents.size)
+
+    // Unchanged configuration change must also be deduplicated.
+    application.onConfigurationChanged(application.resources.configuration)
+    assertEquals(0, emittedEvents.size)
+
+    // Actual change emits once.
+    currentColor = 0xFF778899.toInt()
+    application.onConfigurationChanged(application.resources.configuration)
+    assertEquals(1, emittedEvents.size)
+    assertEquals(
+      hashMapOf<String, Any?>(
+        "accent" to hashMapOf<String, Any?>(
+          "R" to 0x77,
+          "G" to 0x88,
+          "B" to 0x99,
+          "A" to 255,
+        ),
+      ),
+      emittedEvents.single(),
+    )
+  }
+
+  @Test
+  fun reListenReconcilesOnlyIfColorChangedWhileCancelled() {
+    val application: Application = RuntimeEnvironment.getApplication()
+    val binding = createBinding(application)
+    var currentColor = 0xFF102030.toInt()
+    val plugin = SystemThemePlugin { currentColor }
+    val emittedEvents = mutableListOf<Any?>()
+    val sink = object : EventChannel.EventSink {
+      override fun success(event: Any?) {
+        emittedEvents.add(event)
+      }
+
+      override fun error(errorCode: String?, errorMessage: String?, errorDetails: Any?) {}
+
+      override fun endOfStream() {}
+    }
+
+    plugin.onAttachedToEngine(binding)
+    plugin.onListen(null, sink)
+    assertEquals(1, emittedEvents.size)
+
+    plugin.onCancel(null)
+    plugin.onListen(null, sink)
+    assertEquals(1, emittedEvents.size)
+
+    plugin.onCancel(null)
+    currentColor = 0xFFABCDEF.toInt()
+    plugin.onListen(null, sink)
+    assertEquals(2, emittedEvents.size)
+    assertEquals(
+      hashMapOf<String, Any?>(
+        "accent" to hashMapOf<String, Any?>(
+          "R" to 0xAB,
+          "G" to 0xCD,
+          "B" to 0xEF,
+          "A" to 255,
+        ),
+      ),
+      emittedEvents.last(),
+    )
+  }
 }

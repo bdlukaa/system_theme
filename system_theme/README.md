@@ -18,9 +18,9 @@
 | Platform    | Accent Color | Listen to Color Changes | Minimum Version     |
 | :---------- | :----------: | :---------------------: | :------------------ |
 | **Android** |      ✔️      |           ✔️            | Android 10+         |
-| **iOS**     |      ✔️      |                         | iOS 14+             |
+| **iOS**     |      ✔️      |                         | iOS 11+             |
 | **Windows** |      ✔️      |           ✔️            | Windows 10+         |
-| **macOS**   |      ✔️      |           ✔️            | Mojave 10.14+       |
+| **macOS**   |      ✔️      |           ✔️            | Mojave 10.11+       |
 | **Linux**   |      ✔️      |           ✔️            | GTK 3+              |
 | **Web**     |      ✔️      |                         | All modern browsers |
 

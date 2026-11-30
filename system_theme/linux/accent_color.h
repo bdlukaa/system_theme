@@ -28,8 +28,21 @@ bool system_theme_color_equals(const SystemThemeColor& lhs,
 
 void system_theme_color_state_reset(SystemThemeColorState* state);
 
+void system_theme_color_state_set(SystemThemeColorState* state,
+                                  bool found,
+                                  const SystemThemeColor& color);
+
 bool system_theme_color_state_update(SystemThemeColorState* state,
                                      bool found,
                                      const SystemThemeColor& color);
+
+bool system_theme_color_state_should_emit(const SystemThemeColorState* state,
+                                          bool found,
+                                          const SystemThemeColor& color);
+
+bool system_theme_resolve_accent_color(const SystemThemeColorState* portal_cache,
+                                       bool has_fallback,
+                                       const SystemThemeColor& fallback_color,
+                                       SystemThemeColor* out_color);
 
 #endif  // SYSTEM_THEME_ACCENT_COLOR_H_

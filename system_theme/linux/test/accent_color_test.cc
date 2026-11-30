@@ -177,6 +177,82 @@ bool maps_gnome_accent_names() {
                 "expected invalid GNOME name not to mutate output");
 }
 
+bool sets_and_clears_portal_cache_state() {
+  SystemThemeColorState cache = {};
+  system_theme_color_state_reset(&cache);
+
+  const SystemThemeColor cached = {53, 132, 228, 255};
+  system_theme_color_state_set(&cache, true, cached);
+  if (!expect(cache.has_color && system_theme_color_equals(cache.color, cached),
+              "expected set(true) to store portal cache color")) {
+    return false;
+  }
+
+  system_theme_color_state_set(&cache, false, {1, 2, 3, 4});
+  return expect(!cache.has_color,
+                "expected set(false) to clear portal cache color");
+}
+
+bool resolves_portal_cache_before_fallback() {
+  SystemThemeColorState cache = {};
+  system_theme_color_state_reset(&cache);
+
+  const SystemThemeColor portal = {53, 132, 228, 255};
+  const SystemThemeColor fallback = {230, 45, 66, 255};
+  SystemThemeColor out = {};
+
+  system_theme_color_state_set(&cache, true, portal);
+  if (!expect(system_theme_resolve_accent_color(&cache, true, fallback, &out),
+              "expected resolution when portal cache is present") ||
+      !expect(system_theme_color_equals(out, portal),
+              "expected portal cache to take precedence over fallback")) {
+    return false;
+  }
+
+  system_theme_color_state_set(&cache, false, {});
+  if (!expect(system_theme_resolve_accent_color(&cache, true, fallback, &out),
+              "expected fallback when portal cache is empty") ||
+      !expect(system_theme_color_equals(out, fallback),
+              "expected fallback color when portal cache is cleared")) {
+    return false;
+  }
+
+  const SystemThemeColor sentinel = {9, 8, 7, 6};
+  out = sentinel;
+  return expect(!system_theme_resolve_accent_color(&cache, false, fallback, &out),
+                "expected false when neither portal nor fallback exists") &&
+         expect(system_theme_color_equals(out, sentinel),
+                "expected unresolved lookup not to mutate output");
+}
+
+bool reconciles_and_deduplicates_against_last_delivered_color() {
+  SystemThemeColorState delivered = {};
+  system_theme_color_state_reset(&delivered);
+
+  const SystemThemeColor initial = {10, 20, 30, 255};
+  const SystemThemeColor changed = {40, 50, 60, 255};
+
+  // Before anything is delivered to Dart, subscribing must emit initial color.
+  if (!expect(system_theme_color_state_should_emit(&delivered, true, initial),
+              "expected initial subscription to emit when nothing delivered") ||
+      !expect(!system_theme_color_state_should_emit(&delivered, false, initial),
+              "expected unavailable color not to emit")) {
+    return false;
+  }
+
+  // Record delivery (e.g. via method call or event channel).
+  if (!expect(system_theme_color_state_update(&delivered, true, initial),
+              "expected recording initial delivery")) {
+    return false;
+  }
+
+  // Reconciling same color does not emit a duplicate; changed color emits.
+  return expect(!system_theme_color_state_should_emit(&delivered, true, initial),
+                "expected unchanged color to be deduplicated against delivered") &&
+         expect(system_theme_color_state_should_emit(&delivered, true, changed),
+                "expected changed color during init window to emit");
+}
+
 }  // namespace
 
 int main() {
@@ -188,7 +264,10 @@ int main() {
       !reset_clears_tracked_color() ||
       !converts_portal_rgb_with_rounding() ||
       !rejects_invalid_portal_rgb_without_mutation() ||
-      !maps_gnome_accent_names()) {
+      !maps_gnome_accent_names() ||
+      !sets_and_clears_portal_cache_state() ||
+      !resolves_portal_cache_before_fallback() ||
+      !reconciles_and_deduplicates_against_last_delivered_color()) {
     return 1;
   }
   return 0;

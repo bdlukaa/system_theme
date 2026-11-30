@@ -15,18 +15,22 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 
-class SystemThemePlugin: FlutterPlugin, MethodCallHandler, EventChannel.StreamHandler {
+class SystemThemePlugin internal constructor(
+  private val accentColorProvider: ((Context) -> Int?)?
+) : FlutterPlugin, MethodCallHandler, EventChannel.StreamHandler {
+  constructor() : this(null)
+
   private var channel: MethodChannel? = null
   private var eventChannel: EventChannel? = null
   private var eventSink: EventChannel.EventSink? = null
   private var applicationContext: Context? = null
   private var registeredCallbacksContext: Context? = null
+  private var lastDeliveredColor: Int? = null
 
   private val componentCallbacks = object : ComponentCallbacks {
     override fun onConfigurationChanged(newConfig: Configuration) {
       val context = registeredCallbacksContext ?: applicationContext ?: return
-      val colors = getAccentColorMap(context) ?: return
-      eventSink?.success(colors)
+      emitCurrentAccentColorIfChanged(context)
     }
 
     override fun onLowMemory() {}
@@ -47,7 +51,13 @@ class SystemThemePlugin: FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
     when (call.method) {
         "SystemTheme.accentColor" -> {
           val context = applicationContext
-          result.success(context?.let { getAccentColorMap(it) })
+          val color = context?.let { resolveDeviceAccentColor(it) }
+          if (color != null) {
+            lastDeliveredColor = normalizeAccentColor(color)
+            result.success(buildAccentColorMap(color))
+          } else {
+            result.success(null)
+          }
         }
         else -> {
           result.notImplemented()
@@ -61,6 +71,7 @@ class SystemThemePlugin: FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
     val context = applicationContext ?: return
     context.registerComponentCallbacks(componentCallbacks)
     registeredCallbacksContext = context
+    emitCurrentAccentColorIfChanged(context)
   }
 
   override fun onCancel(arguments: Any?) {
@@ -73,8 +84,22 @@ class SystemThemePlugin: FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
     registeredCallbacksContext = null
   }
 
-  private fun getAccentColorMap(context: Context): HashMap<String, Any?>? {
-    val color = getDeviceAccentColor(context) ?: return null
+  private fun normalizeAccentColor(color: Int): Int = color and 0x00FFFFFF
+
+  private fun resolveDeviceAccentColor(context: Context): Int? {
+    return accentColorProvider?.invoke(context) ?: getDeviceAccentColor(context)
+  }
+
+  private fun emitCurrentAccentColorIfChanged(context: Context) {
+    val sink = eventSink ?: return
+    val color = resolveDeviceAccentColor(context) ?: return
+    val normalized = normalizeAccentColor(color)
+    if (lastDeliveredColor == normalized) return
+    lastDeliveredColor = normalized
+    sink.success(buildAccentColorMap(color))
+  }
+
+  private fun buildAccentColorMap(color: Int): HashMap<String, Any?> {
     val r = (color shr 16) and 0xFF
     val g = (color shr 8) and 0xFF
     val b = color and 0xFF
@@ -123,6 +148,7 @@ class SystemThemePlugin: FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
   override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
     unregisterComponentCallbacks()
     eventSink = null
+    lastDeliveredColor = null
     eventChannel?.setStreamHandler(null)
     eventChannel = null
     channel?.setMethodCallHandler(null)
