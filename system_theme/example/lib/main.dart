@@ -13,10 +13,10 @@ void main() async {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({Key? key}) : super(key: key);
+  const MyApp({super.key});
 
   @override
-  _MyAppState createState() => _MyAppState();
+  State<MyApp> createState() => _MyAppState();
 }
 
 class _MyAppState extends State<MyApp> {
@@ -53,16 +53,7 @@ class _MyAppState extends State<MyApp> {
                             color: color,
                             alignment: Alignment.center,
                             child: Text(
-                              [
-                                    'Lightest',
-                                    'Lighter',
-                                    'Light',
-                                    'Default',
-                                    'Dark',
-                                    'Darker',
-                                    'Darkest',
-                                  ][colors.indexOf(color)] +
-                                  '\n${color.toHex()}',
+                              '${['Lightest', 'Lighter', 'Light', 'Default', 'Dark', 'Darker', 'Darkest'][colors.indexOf(color)]}\n${color.toHex()}',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
                                     color: color.computeLuminance() >= 0.5
