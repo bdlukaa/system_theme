@@ -1,6 +1,6 @@
 name: system_theme
 description: A Flutter Plugin to retrieve and listen to the system's accent color. Supports Android, iOS, Web, Windows, macOS, and Linux.
-version: 3.3.0
+version: 3.3.1
 repository: https://github.com/bdlukaa/system_theme
 homepage: https://github.com/bdlukaa/system_theme/tree/master/system_theme
 
